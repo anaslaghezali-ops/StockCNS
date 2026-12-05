@@ -419,8 +419,11 @@ function tasks(){
   const noCost=ps.filter(p=>p.cost==null).length,noMin=ps.filter(p=>!(p.minR>0)&&!(p.minD>0)).length;
   if(noCost||noMin)t.push({s:'todo',t:'Compléter les réglages des produits',sh:'compléter les réglages des produits',d:[noCost?pl(noCost,"produit sans coût d'achat","produits sans coût d'achat"):'',noMin?pl(noMin,"sans seuil d'alerte","sans seuil d'alerte"):''].filter(Boolean).join(', ')+'. La valeur du stock et les alertes en dépendent.',a:['reglages','Ouvrir les réglages']});
   for(const s of sitesSorted())if(!(CNT[s.id]||[]).length)t.push({s:'todo',t:`Compter le stock de départ : ${s.name}`,sh:`compter le stock de départ (${s.name})`,d:'Sans ce premier inventaire, le stock affiché part de zéro.',a:['inventaire',"Faire l'inventaire"],count:s.id});
-  for(const s of R){const d=byId(S.sales,y+'_'+s.id);
-    t.push(d?{s:'done',t:`Ventes d'hier enregistrées : ${s.name}`,d:dlong(y)+(d.tickets?', '+d.tickets+' tickets':'')}:{s:'todo',t:`Importer les ventes d'hier : ${s.name}`,sh:R.length>1?`importer les ventes d'hier (${s.name})`:"importer les ventes d'hier",d:dlong(y),a:['ventes','Importer les ventes'],sale:s.id})}
+  for(const s of R){const last=(S.sales.find(x=>x.siteId===s.id)||{}).date,who=R.length>1?` (${s.name})`:'';
+    if(!last)t.push({s:'todo',t:`Importer vos ventes : ${s.name}`,sh:'importer vos ventes'+who,d:"Aucune vente importée pour l'instant. Un export peut couvrir plusieurs jours.",a:['ventes','Importer les ventes'],sale:s.id});
+    else if(last<y){const from=new Date(dobj(last).getTime()+864e5).toLocaleDateString('en-CA');
+      t.push({s:'todo',t:`Ventes à importer : ${s.name}`,sh:`importer les ventes depuis le ${dobj(from).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}`+who,d:`Dernière journée importée : ${dlong(last)}. Importez un export qui commence le ${dlong(from)}.`,a:['ventes','Importer les ventes'],sale:s.id})}
+    else t.push({s:'done',t:`Ventes à jour : ${s.name}`,d:`Importées jusqu'au ${dlong(last)}`})}
   let neg=0;for(const s of S.sites)for(const p of ps)if(stockAt(s.id,p.id)<0)neg++;
   if(neg)t.push({s:'warn',t:pl(neg,'stock négatif','stocks négatifs'),sh:`vérifier ${pl(neg,'stock négatif','stocks négatifs')}`,d:"Une réception, un transfert ou un inventaire n'a pas été saisi.",a:['stock','Voir le stock']});
   const n=needs();
@@ -518,7 +521,7 @@ function vSales(){
     return `<tr><th><label for="sq-${esc(it.id)}" class="inl">${esc(it.name)}</label></th><td class="n"><input class="qty" inputmode="decimal" id="sq-${esc(it.id)}" data-sq="${esc(it.id)}" value="${v?esc(v):''}" autocomplete="off"></td></tr>`}).join('');
   const hist=S.sales.slice(0,30).map(x=>{const s=byId(S.sites,x.siteId);
     return `<tr><td>${dlong(x.date)}</td><td>${esc(s?s.name:'?')}</td><td class="n">${x.tickets!=null?f(x.tickets):'–'}</td><td class="n">${x.deliv!=null?f(x.deliv):'–'}</td><td class="n">${money(costOf(x.usage))}</td><td class="n"><button class="ghost" data-act="del" data-path="sales/${esc(x.id)}">Supprimer</button></td></tr>`}).join('');
-  return head('Ventes',"Chaque jour, importez l'export des tickets de la caisse. Le stock est mis à jour d'après les recettes.")+
+  return head('Ventes',"Importez l'export des tickets de la caisse, pour un ou plusieurs jours : chaque ticket est rangé à sa date. Le stock est mis à jour d'après les recettes.")+
   `<section><div class="panel">
     ${rs.length>1?`<label for="sl-site" style="max-width:320px">Restaurant concerné<select id="sl-site" data-ui="sale.site">${opts(rs,site&&site.id)}</select></label>`:`<input type="hidden" id="sl-site" value="${esc(site?site.id:'')}">`}
     <label class="drop" id="drop" for="sl-file"><b>Choisir l'export Excel de la caisse</b><span class="muted">ou déposez le fichier ici. Historique des tickets, au format .xlsx</span><input type="file" id="sl-file" accept=".xlsx,.xls,.csv"></label>
